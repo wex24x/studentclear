@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>StudentClear</title>
+<style>
+:root{--m:#7a1f2b;--g:#e9c46a;--bg:#fbf7f0;--ink:#2b1b1d;--line:#e6d9c8}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 "Segoe UI",system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+header{background:var(--m);color:#fff;padding:14px 24px;border-bottom:4px solid var(--g);display:flex;gap:16px;flex-wrap:wrap;justify-content:space-between;align-items:center}
+h1,h2{font-family:Georgia,serif;color:var(--m)}header h1{color:#fff;margin:0;font-size:22px}
+nav,main{max-width:960px;margin:auto;padding:16px}nav{display:flex;gap:8px;flex-wrap:wrap}
+button{font:inherit;font-weight:600;border:1px solid var(--m);background:#fff;color:var(--m);border-radius:6px;padding:6px 12px;cursor:pointer}
+button.on,button.go{background:var(--m);color:#fff}
+input,select{font:inherit;padding:7px;border:1px solid #bba;border-radius:6px;max-width:100%}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.wrap{overflow-x:auto;background:#fff;border:1px solid var(--line);border-radius:8px}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px;border-bottom:1px solid var(--line)}
+.approved,.Completed{color:#166534;font-weight:700}.pending,.Pending{color:#854d0e;font-weight:700}.rejected,.Rejected{color:#b91c1c;font-weight:700}
+progress{width:100%;height:14px;accent-color:var(--m)}
+#msg{color:#b91c1c;min-height:24px}
+</style>
+</head>
+<body>
+<header><h1>StudentClear</h1><div id="who"></div></header>
+<nav id="nav"></nav>
+<main id="view"></main>
+<script>
+let db={},user,tab;
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const table=(h,r)=>`<div class="wrap"><table><tr>${h.map(x=>`<th>${x}</th>`).join("")}</tr>${r.map(c=>`<tr>${c.map(x=>`<td>${x}</td>`).join("")}</tr>`).join("")||`<tr><td colspan="${h.length}">No records yet.</td></tr>`}</table></div>`;
+const tag=s=>`<span class="${s}">${s}</span>`;
+const say=t=>$("#msg").textContent=t;
+const cap={student_number:"Student number",full_name:"Full name",course:"Course",section:"Section",office_name:"Office name",description:"Description",office_id:"Office",title:"Requirement",username:"Username",is_active:"Active"};
+const forms={students:["student_id",["student_number","full_name","course","section"]],offices:["office_id",["office_name","description"]],requirements:["requirement_id",["office_id","title","description"]],staff:["user_id",["username","full_name","office_id","is_active"]]};
+const options=n=>n=="office_id"?db.offices.map(o=>[o.office_id,o.office_name]):n=="is_active"?[[1,"Yes"],[0,"No"]]:null;
+const select=(id,label,list,value)=>`<select id="${id}" aria-label="${label}">${list.map(([v,t])=>`<option value="${v}" ${v==value?"selected":""}>${esc(t)}</option>`).join("")}</select>`;
+function manage(k){const [key,f]=forms[k];
+return `<div class="row">${f.map(n=>options(n)?`<label>${cap[n]} ${select(k+n,cap[n],options(n))}</label>`:`<input id="${k+n}" placeholder="${cap[n]}" aria-label="${cap[n]}">`).join("")}<input type="hidden" id="${k}id"><button class="go" onclick="save('${k}')">Save</button></div>`
++table([...f.map(n=>cap[n]),"Actions"],db[k].map(r=>[...f.map(n=>esc(options(n)?options(n).find(o=>o[0]==r[n])?.[1]:r[n])),(k=="students"?`<button onclick="view(${r[key]})">View</button> `:"")+`<button onclick="edit('${k}',${r[key]})">Edit</button>`+(k=="staff"?"":` <button onclick="del(this,'${k}',${r[key]})">Delete</button>`)]))}
+function view(id){const s=db.students.find(x=>x.student_id==id);$("#detail").innerHTML="<h2>Student details</h2>"+table(["Field","Value"],forms.students[1].map(n=>[cap[n],esc(s[n])]))+table(["Term","Office","Requirement","Status","Remarks"],db.items.filter(i=>i.student_id==id).map(i=>[term(i),esc(i.office_name),esc(i.title),tag(i.status),esc(i.remarks)]))}
+function edit(k,id){const [key,f]=forms[k],r=db[k].find(x=>x[key]==id);f.forEach(n=>$("#"+k+n).value=r[n]??"");$("#"+k+"id").value=id}
+async function api(r,method="GET",body){const url=r.startsWith("students")?"api/"+r.replace("&id=","/"):r.startsWith("clearance")?"api/"+r:"api.php?r="+r;const res=await fetch(url,{method,headers:{"Content-Type":"application/json"},body:body&&JSON.stringify(body)});const d=await res.json();if(!res.ok)throw new Error(d.error);return d}
+async function load(){db=await api("data");draw()}
+async function send(r,method,body){try{await api(r,method,body);await load()}catch(e){say(e.message)}}
+function save(k){const o={},id=$("#"+k+"id").value;forms[k][1].forEach(n=>o[n]=$("#"+k+n).value.trim());
+if(!id&&(k=="students"||k=="staff")){o.password=prompt("Set a password (8 or more characters)");if(o.password===null)return}
+send(k+(id?"&id="+id:""),id?"PUT":"POST",o)}
+function del(b,k,id){if(b.textContent!="Confirm delete")return b.textContent="Confirm delete";send(k+"&id="+id,"DELETE")}
+const review=id=>send("clearance/"+id,"PUT",{status:$("#s"+id).value,remarks:$("#r"+id).value});
+const issue=()=>send("issue","POST",{student_id:$("#st").value,school_year:$("#sy").value,semester:$("#sem").value});
+async function login(){try{user=await api("login","POST",{username:$("#username").value,password:$("#password").value});tab=menus[user.role][0];await load()}catch(e){user=null;say(e.message)}}
+const logout=()=>api("logout","POST").then(()=>location.reload());
+const clearances=()=>{const g={};db.items.forEach(i=>(g[i.clearance_id]??=[]).push(i));return Object.values(g).map(l=>{const done=l.filter(i=>i.status=="approved").length;return{...l[0],list:l,done,state:l.some(i=>i.status=="rejected")?"Rejected":done==l.length?"Completed":"Pending"}})};
+const term=c=>esc(c.school_year+", "+c.semester);
+const views={
+"My clearance":()=>{const me=db.students[0];return `<h2>${esc(me.full_name)}</h2><p>${esc(me.student_number)}, ${esc(me.course)} ${esc(me.section)}</p>`+(clearances().map(c=>{const o=c.done==c.list.length?"Completed":"Pending";return `<h2>${term(c)}</h2><p>Overall: ${tag(o)}. ${c.done} of ${c.list.length} approved.</p><progress max="${c.list.length}" value="${c.done}"></progress><p>Still pending: ${esc([...new Set(c.list.filter(i=>i.status=="pending").map(i=>i.office_name))].join(", "))||"none"}.</p>`+table(["Office","Requirement","Status","Remarks"],c.list.map(i=>[esc(i.office_name),esc(i.title),tag(i.status),esc(i.remarks)]))}).join("")||"<p>No clearance has been issued yet.</p>")},
+"Office review":()=>"<h2>Your office requirements</h2>"+table(["Requirement","Description"],db.requirements.map(r=>[esc(r.title),esc(r.description)]))+"<h2>Clearances for your office</h2>"+table(["Student","Requirement","Current","New status","Remarks",""],db.items.map(i=>[`${esc(i.full_name)}<br><small>${esc(i.student_number)}, ${esc(i.course)} ${esc(i.section)}<br>${term(i)}</small>`,esc(i.title),tag(i.status),select("s"+i.clearance_item_id,"New status",["pending","approved","rejected"].map(x=>[x,x]),i.status),`<input id="r${i.clearance_item_id}" aria-label="Remarks" value="${esc(i.remarks)}">`,`<button class="go" onclick="review(${i.clearance_item_id})">Save</button>`])),
+"Dashboard":()=>{const c=clearances();return "<h2>Clearance dashboard</h2>"+table(["Completed","Pending","Rejected"],[["Completed","Pending","Rejected"].map(s=>c.filter(x=>x.state==s).length)])+`<div class="row">${select("st","Student",db.students.map(s=>[s.student_id,s.full_name]))}<input id="sy" placeholder="School year, e.g. 2026-2027" aria-label="School year">${select("sem","Semester",[["1st Semester","1st Semester"],["2nd Semester","2nd Semester"],["Summer","Summer"]])}<button class="go" onclick="issue()">Issue clearance</button></div>`},
+"Students":()=>"<h2>Student records</h2>"+manage("students")+'<div id="detail"></div>',
+"Offices":()=>"<h2>Offices</h2>"+manage("offices")+"<h2>Requirements</h2>"+manage("requirements"),
+"Staff":()=>"<h2>Staff accounts</h2>"+manage("staff"),
+"Reports":()=>"<h2>Progress summary</h2>"+table(["Student","Term","Approved","Overall"],clearances().map(c=>[esc(c.full_name),term(c),`${c.done} of ${c.list.length}`,tag(c.state=="Completed"?"Completed":"Pending")]))+"<h2>Outstanding requirements</h2>"+table(["Student","Office","Requirement","Status","Remarks"],db.items.filter(i=>i.status!="approved").map(i=>[esc(i.full_name),esc(i.office_name),esc(i.title),tag(i.status),esc(i.remarks)])),
+"Activity log":()=>"<h2>Activity log</h2>"+table(["Time","User","Action","Details"],db.logs.map(l=>[l.logged_at,l.full_name,l.action,l.details].map(esc)))};
+const menus={student:["My clearance"],staff:["Office review"],administrator:["Dashboard","Students","Offices","Staff","Reports","Activity log"]};
+function draw(){
+if(!user){$("#view").innerHTML=`<h2>Log in</h2><div class="row"><input id="username" placeholder="Username" aria-label="Username"><input id="password" type="password" placeholder="Password" aria-label="Password"><button class="go" onclick="login()">Log in</button></div><p id="msg" role="alert"></p>`;return}
+$("#who").innerHTML=`${esc(user.full_name||user.username)} <button onclick="logout()">Log out</button>`;
+$("#nav").innerHTML=menus[user.role].map(t=>`<button class="${t==tab?"on":""}" onclick="tab='${t}';draw()">${t}</button>`).join("");
+$("#view").innerHTML=views[tab]()+'<p id="msg" role="alert"></p>'}
+draw();
+</script>
+</body>
+</html>

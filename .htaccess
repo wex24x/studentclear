@@ -1,0 +1,4 @@
+RewriteEngine On
+RewriteRule ^api/(students|clearance)/?$ api.php?r=$1 [QSA,L]
+RewriteRule ^api/(students|clearance)/([0-9]+)$ api.php?r=$1&id=$2 [QSA,L]
+RewriteRule ^api/reports/clearance$ api.php?r=reports [QSA,L]
