@@ -40,6 +40,7 @@ try {
     $user = q($select . 'user_id=? AND is_active=1', [$_SESSION['id'] ?? 0])->fetch();
     if (!$user) fail('Please log in.', 401);
     $role = $user['role'];
+    if ($r === 'me') { unset($user['password_hash']); out($user); }
 
     // Clearance items the logged-in role may see (BR-01, BR-02)
     $items = function ($student = null) use ($role, $user) {
@@ -64,9 +65,10 @@ try {
         $db = ['items' => $items(), 'students' => $students()];
         if ($role === 'staff') $db['requirements'] = q('SELECT * FROM requirements WHERE office_id=?', [$user['office_id']])->fetchAll();
         if ($role === 'administrator') {
-            foreach (['offices', 'requirements'] as $t) $db[$t] = q("SELECT * FROM $t")->fetchAll();
+            $db['offices'] = q('SELECT * FROM offices WHERE is_archived=0 ORDER BY office_name')->fetchAll();
+            $db['requirements'] = q('SELECT r.* FROM requirements r JOIN offices o USING (office_id) WHERE o.is_archived=0')->fetchAll();
             $db['staff'] = q("SELECT user_id,username,full_name,office_id,is_active FROM users WHERE role='staff'")->fetchAll();
-            $db['logs'] = q('SELECT l.logged_at,u.full_name,l.action,l.details FROM activity_logs l JOIN users u USING (user_id) ORDER BY activity_log_id DESC')->fetchAll();
+            $db['logs'] = q("SELECT l.logged_at,u.full_name,l.action,l.details,CONCAT(s.full_name,' (',s.student_number,')') AS student FROM activity_logs l JOIN users u USING (user_id) LEFT JOIN students s USING (student_id) ORDER BY activity_log_id DESC")->fetchAll();
         }
         out($db);
     }
@@ -99,20 +101,23 @@ try {
         $remarks = trim($in['remarks'] ?? '');
         if (!in_array($v['status'], ['pending', 'approved', 'rejected'], true)) fail('Invalid status.');
         if ($v['status'] !== 'approved' && $remarks === '') fail('Add remarks to explain what is missing.');
-        $i = q('SELECT i.status, r.title FROM clearance_items i JOIN requirements r USING (requirement_id)
+        $i = q('SELECT i.status, r.title, s.student_id, s.full_name, s.student_number FROM clearance_items i JOIN requirements r USING (requirement_id) JOIN clearances c USING (clearance_id) JOIN students s USING (student_id)
             WHERE i.clearance_item_id=? AND r.office_id=?', [$v['clearance_item_id'], $user['office_id']])->fetch();
         if (!$i) fail('This record is not in your office.', 403);
+        if ($v['status'] === 'approved') $remarks = '';
         q('UPDATE clearance_items SET status=?, remarks=?, updated_at=NOW() WHERE clearance_item_id=?', [$v['status'], $remarks, $v['clearance_item_id']]);
-        addlog('updated', "{$i['title']}: {$i['status']} to {$v['status']}", null, $v['clearance_item_id']);
+        addlog('updated', "{$i['full_name']} ({$i['student_number']}), {$i['title']}: {$i['status']} to {$v['status']}", $i['student_id'], $v['clearance_item_id']);
         out(['ok' => true]);
     }
     only('administrator');
     if ($r === 'issue' && $method === 'POST') {
         $v = need($in, ['student_id', 'school_year', 'semester']);
+        if (!preg_match('/^(20\d\d)-(20\d\d)$/', $v['school_year'], $m) || $m[2] - $m[1] !== 1) fail('School year must look like 2026-2027.');
+        if (!in_array($v['semester'], ['1st Semester', '2nd Semester', 'Summer'], true)) fail('Invalid semester.');
         $pdo->beginTransaction();
         q('INSERT INTO clearances (student_id,school_year,semester,issued_on) VALUES (?,?,?,CURDATE())', array_values($v));
         $cid = $pdo->lastInsertId();
-        if (!q('INSERT INTO clearance_items (clearance_id,requirement_id) SELECT ?,requirement_id FROM requirements', [$cid])->rowCount())
+        if (!q('INSERT INTO clearance_items (clearance_id,requirement_id) SELECT ?,r.requirement_id FROM requirements r JOIN offices o USING (office_id) WHERE o.is_archived=0', [$cid])->rowCount())
             fail('Add a requirement first.');
         addlog('created', "Issued clearance: {$v['school_year']}, {$v['semester']}", $v['student_id']);
         $pdo->commit();
@@ -131,7 +136,17 @@ try {
     if ($method === 'DELETE') {
         $row = q("SELECT * FROM $table WHERE $key=?$guard", [$id])->fetch();
         if (!$row) fail('Record not found.', 404);
-        q("DELETE FROM $table WHERE $key=?$guard", [$id]);
+        if ($r === 'offices') {
+            q('UPDATE users SET office_id=NULL, is_active=0 WHERE office_id=?', [$id]);
+            if (q('SELECT 1 FROM clearance_items i JOIN requirements x USING (requirement_id) WHERE x.office_id=? LIMIT 1', [$id])->fetch()) {
+                // keep approved history, drop what is no longer required
+                q("DELETE i FROM clearance_items i JOIN requirements x USING (requirement_id) WHERE x.office_id=? AND i.status<>'approved'", [$id]);
+                q('UPDATE offices SET is_archived=1 WHERE office_id=?', [$id]);
+            } else {
+                q('DELETE FROM requirements WHERE office_id=?', [$id]);
+                q('DELETE FROM offices WHERE office_id=?', [$id]);
+            }
+        } else q("DELETE FROM $table WHERE $key=?$guard", [$id]);
         if ($r === 'students') q('DELETE FROM users WHERE user_id=?', [$row['user_id']]);
         addlog('deleted', "Deleted $r: " . ($row[$cols[1]] ?? $row[$cols[0]]));
     } else {
@@ -141,7 +156,10 @@ try {
         $password = (string)($in['password'] ?? '');
         if ($method === 'POST' && in_array($r, ['students', 'staff']) && strlen($password) < 8) fail('Password needs at least 8 characters.');
         $text = ($method === 'PUT' ? 'Updated ' : 'Added ') . "$r: " . ($v['full_name'] ?? $v['office_name'] ?? $v['title']);
-        if ($method === 'POST') {
+        if ($password !== '' && strlen($password) < 8) fail('Password needs at least 8 characters.');
+        $old = $r === 'offices' && $method === 'POST' ? q('SELECT office_id FROM offices WHERE office_name=? AND is_archived=1', [$v['office_name']])->fetchColumn() : false;
+        if ($old) q('UPDATE offices SET is_archived=0, description=? WHERE office_id=?', [$v['description'], $old]);
+        elseif ($method === 'POST') {
             if ($r === 'staff') $v += ['role' => 'staff', 'password_hash' => password_hash($password, PASSWORD_DEFAULT)];
             if ($r === 'students') {
                 q("INSERT INTO users (username,password_hash,role) VALUES (?,?,'student')", [$v['student_number'], password_hash($password, PASSWORD_DEFAULT)]);
@@ -152,6 +170,8 @@ try {
         } else {
             $set = implode(',', array_map(fn($c) => "$c=?", array_keys($v)));
             q("UPDATE $table SET $set WHERE $key=?$guard", [...array_values($v), $id]);
+            if ($password !== '' && $r === 'staff') q("UPDATE users SET password_hash=? WHERE user_id=? AND role='staff'", [password_hash($password, PASSWORD_DEFAULT), $id]);
+            if ($password !== '' && $r === 'students') q('UPDATE users u JOIN students s USING (user_id) SET u.password_hash=? WHERE s.student_id=?', [password_hash($password, PASSWORD_DEFAULT), $id]);
             if ($r === 'students') q('UPDATE users u JOIN students s USING (user_id) SET u.username=s.student_number WHERE s.student_id=?', [$id]);
         }
         addlog($method === 'PUT' ? 'updated' : 'created', $text, $r === 'students' ? $id : null);

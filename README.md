@@ -21,7 +21,13 @@ HTML, CSS, JavaScript, plain PHP (no framework) and MySQL or MariaDB. No externa
 4. Check the MySQL login in `config.php` (default: `root`, no password).
 5. Open `http://localhost/studentclear/`.
 
-First login: `admin` / `ChangeMe123`
+Demo accounts (sample data only):
+
+| Role | Username | Password |
+|---|---|---|
+| Administrator | `admin` | `ChangeMe123` |
+| Office staff | `library`, `registrar`, `cashier`, `department` | `Demo12345` |
+| Student | `2023-0001`, `2023-0002`, `2023-0003` | `Demo12345` |
 
 ## First use
 1. Add students and staff (passwords need 8 or more characters).
