@@ -14,7 +14,7 @@ aside h1{color:#fff;border-bottom:3px solid var(--g);padding-bottom:10px}
 aside button{background:none;border:0;color:#fff;text-align:left}aside button.on{background:var(--g);color:var(--ink)}
 #who{margin-top:auto;padding-top:16px}#who button{border:1px solid #fff;margin-top:8px}
 main{flex:1;min-width:0;padding:28px}
-body.out aside{display:none}body.out main{display:grid;place-items:center}
+body.out aside{display:none}
 .login{width:min(380px,100%);border-top:6px solid var(--m)}.login input,.login button{width:100%}
 button{font:inherit;font-weight:600;border:1px solid var(--m);background:#fff;color:var(--m);border-radius:6px;padding:8px 12px;cursor:pointer}
 button.go{background:var(--m);color:#fff}button:disabled{opacity:.4}
@@ -39,20 +39,31 @@ aside:not(.open) #nav button,aside:not(.open) #who{display:none}
 aside.open{max-height:100vh;overflow-y:auto}
 #who{margin:0;padding:10px 0}.pager{flex-wrap:wrap}.tools>*{flex:1 1 140px}th,td{padding:8px}#toast{left:12px;right:12px}
 }
-body.out main{display:grid;grid-template-columns:1fr 1fr;place-items:stretch;padding:0;min-height:100vh}
+body.out main{padding:0}body.out #view{display:grid;grid-template-columns:1fr 1fr;place-items:stretch;padding:0;min-height:100vh}
 .hero{background:radial-gradient(circle at 15% 90%,#8a421d,transparent 45%),linear-gradient(160deg,#7d1327,#4c0c17);color:#fff;display:flex;flex-direction:column;justify-content:center;padding:8%}
 .hero h1{color:#fff;font-size:52px}.hero p{font-size:20px;max-width:30em;margin:0}
 .side{display:grid;place-items:center;padding:24px}
 .login{width:min(520px,100%);border:1px solid var(--line);border-radius:18px;padding:30px;margin:0;box-shadow:0 16px 40px #0000000f}
 .login input{padding:14px;margin:0}.login .go{padding:14px;margin-top:8px}
-.pw{position:relative;display:block}.pw input{padding-right:52px}
+.pw{position:relative;display:block}.pw input{padding-right:52px;width:100%}
 .pw button{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:42px;height:40px;padding:0;border:0;background:none;color:#666;display:grid;place-items:center}
 .pw .slash{display:none}.pw button[aria-pressed=true] .slash{display:inline}
-@media(max-width:700px){body.out main{grid-template-columns:1fr;grid-template-rows:auto 1fr;padding:0}.hero{padding:32px 20px}.hero h1{font-size:36px}.hero p{font-size:16px}.side{padding:20px 14px;align-items:start}.login{padding:20px}}
+@media(max-width:700px){body.out #view{grid-template-columns:1fr;grid-template-rows:auto 1fr}.hero{padding:32px 20px}.hero h1{font-size:36px}.hero p{font-size:16px}.side{padding:20px 14px;align-items:start}.login{padding:20px}}
+dialog{border:0;border-top:6px solid var(--m);border-radius:12px;padding:22px;width:min(560px,94vw);color:var(--ink)}dialog::backdrop{background:#0008}
+dialog label input,dialog label select{width:100%}.actions{display:flex;gap:8px;justify-content:flex-end;margin-top:12px}.err{color:#b91c1c;margin:8px 0 0}
+.head{display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-bottom:10px}.head h2,.head h3{margin:0}
+button svg,.stats svg{width:18px;height:18px;vertical-align:-4px;margin-right:6px}.stats .card svg{float:right;width:30px;height:30px;color:var(--m);margin:0}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:18px;margin-bottom:18px}.charts .card{margin:0}
+.donut{width:170px;height:170px;border-radius:50%;margin:0 auto 14px;display:grid;place-items:center}.donut span{width:105px;height:105px;border-radius:50%;background:#fff;display:grid;place-content:center;text-align:center;font-size:28px;font-weight:700;color:var(--m)}
+.legend{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px}
+.bar{display:flex;height:16px;border-radius:8px;overflow:hidden;background:#eee;margin-bottom:10px}
+#toggle{position:sticky;top:10px;margin-bottom:12px;z-index:4;padding:6px 10px;line-height:1}#toggle svg{width:20px;height:20px;vertical-align:middle}
+body.hide aside{display:none}body.out #toggle{display:none}
+@media(max-width:700px){#toggle{display:none}body.hide aside{display:flex}}
 </style>
 </head>
 <body class="out">
-<div id="app"><aside id="side"><h1>StudentClear<button class="burger" aria-label="Menu" aria-expanded="false" onclick="menu()">&#9776;</button></h1><div id="nav" style="display:contents"></div><div id="who"></div></aside><main id="view"></main></div>
+<div id="app"><aside id="side"><h1>StudentClear<button class="burger" aria-label="Menu" aria-expanded="false" onclick="menu()">&#9776;</button></h1><div id="nav" style="display:contents"></div><div id="who"></div></aside><main><button id="toggle" aria-label="Hide side panel" aria-expanded="true" title="Hide or show side panel" onclick="panel()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button><div id="view"></div></main></div>
 <div id="toast" role="status"></div>
 <script>
 let db={},user,tab;
@@ -62,9 +73,24 @@ const table=(h,r)=>`<div class="wrap"><table><tr>${h.map(x=>`<th>${x}</th>`).joi
 const tag=s=>`<span class="${s}">${s}</span>`;
 let timer;
 function toast(t,bad){const e=$("#toast");e.textContent=t;e.className=bad?"bad":"";clearTimeout(timer);timer=setTimeout(()=>e.textContent="",4000)}
-const say=t=>user?toast(t,true):$("#msg").textContent=t;
-const stats=list=>`<div class="grid stats">${list.map(([n,v])=>`<div class="card">${n}<b>${v}</b></div>`).join("")}</div>`;
+const say=t=>{const e=$("dialog[open] .err");e?e.textContent=t:user?toast(t,true):$("#msg").textContent=t};
+const stats=list=>`<div class="grid stats">${list.map(([n,v])=>`<div class="card">${ic(/^Students/.test(n)?"Students":/^Offices/.test(n)?"Offices":/^(Completed|Approved)/.test(n)?"check":/^Pending/.test(n)?"log":"x")}${n}<b>${v}</b></div>`).join("")}</div>`;
 const field=(label,html)=>`<label>${label}${html}</label>`;
+// icons (drawn inline, no downloads)
+const paths={Dashboard:"M3 3h8v8H3zM13 3h8v8h-8zM3 13h8v8H3zM13 13h8v8h-8z",Students:"M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21a8 8 0 0 1 16 0",Offices:"M4 21V4h10v17M14 10h6v11M2 21h20M8 8h2M8 12h2M8 16h2",Staff:"M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2 21a7 7 0 0 1 14 0M16 4a4 4 0 0 1 0 7M22 21a7 7 0 0 0-5-6.7",Reports:"M4 21V10M10 21V3M16 21v-7M22 21H2",log:"M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2",check:"M4 12l5 5L20 6",x:"M6 6l12 12M18 6L6 18",plus:"M12 5v14M5 12h14",edit:"M4 20h4L20 8l-4-4L4 16z",trash:"M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14",eye:"M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",out:"M9 21H4V3h5M16 17l5-5-5-5M21 12H9",file:"M6 2h9l5 5v15H6zM14 2v6h6"};
+const ic=n=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[n]}"/></svg>`;
+const byText={"Dashboard":"Dashboard","Students":"Students","Offices":"Offices","Staff":"Staff","Reports":"Reports","Activity log":"log","My clearance":"file","Office review":"check","View":"eye","Edit":"edit","Update":"edit","Delete":"trash","Save":"check","Cancel":"x","Close":"x","Log out":"out","Log in":"out","Issue clearance":"file"};
+function icons(){document.querySelectorAll("#nav button,#who button,#view button").forEach(b=>{const t=b.textContent.trim(),n=byText[t]||(t.startsWith("Add ")&&"plus");if(n&&!b.querySelector("svg"))b.insertAdjacentHTML("afterbegin",ic(n))})}
+// charts
+const colors={approved:"#15803d",completed:"#15803d",pending:"#d97706",rejected:"#b91c1c"};
+function donut(title,parts){const total=parts.reduce((a,p)=>a+p[1],0);let at=0;
+const stops=parts.map(([n,v])=>{const from=at;at+=total?v/total*100:0;return `${colors[n.toLowerCase()]} ${from}% ${at}%`}).join(",");
+return `<div class="card"><h3>${title}</h3><div class="donut" role="img" aria-label="${parts.map(p=>p.join(": ")).join(", ")}" style="background:${total?`conic-gradient(${stops})`:"#eee"}"><span>${total}</span></div><div class="legend">${parts.map(([n,v])=>`<div><i style="background:${colors[n.toLowerCase()]}"></i>${n}: ${v}</div>`).join("")}</div></div>`}
+const itemParts=list=>["Approved","Pending","Rejected"].map(x=>[x,list.filter(i=>i.status==x.toLowerCase()).length]);
+const officeBars=()=>`<div class="card"><h3>Requirements by office</h3>${db.offices.map(o=>{const p=itemParts(db.items.filter(i=>i.office_name==o.office_name));return `<div>${esc(o.office_name)}: ${p[0][1]} approved, ${p[1][1]} pending, ${p[2][1]} rejected</div><div class="bar">${p.map(([n,v])=>`<div style="flex:${v};background:${colors[n.toLowerCase()]}"></div>`).join("")}</div>`}).join("")}</div>`;
+// pop-up forms
+const dlg=(id,title,body,action)=>`<dialog id="${id}" aria-labelledby="${id}h"><h3 id="${id}h">${title}</h3>${body}<p class="err" role="alert"></p><div class="actions"><button onclick="this.closest('dialog').close()">${action?"Cancel":"Close"}</button>${action?`<button class="go" onclick="${action}">Save</button>`:""}</div></dialog>`;
+const show=id=>{const d=$("#"+id);d.querySelector(".err").textContent="";d.showModal()};
 const counts=()=>stats(["approved","pending","rejected"].map(x=>[x[0].toUpperCase()+x.slice(1),db.items.filter(i=>i.status==x).length]));
 const cap={student_number:"Student number",full_name:"Full name",course:"Course",section:"Section",office_name:"Office name",description:"Description",office_id:"Office",title:"Requirement",username:"Username",is_active:"Active"};
 const forms={students:["student_id",["student_number","full_name","course","section"]],offices:["office_id",["office_name","description"]],requirements:["requirement_id",["office_id","title","description"]],staff:["user_id",["username","full_name","office_id","is_active"]]};
@@ -72,10 +98,12 @@ const options=n=>n=="office_id"?db.offices.map(o=>[o.office_id,o.office_name]):n
 const select=(id,label,list,value)=>`<select id="${id}" aria-label="${label}">${list.map(([v,t])=>`<option value="${v}" ${v==value?"selected":""}>${esc(t)}</option>`).join("")}</select>`;
 const one={students:"student",offices:"office",requirements:"requirement",staff:"staff account"};
 function manage(k){const [key,f]=forms[k],pw=k=="students"||k=="staff";
-return `<div class="card"><h3 id="${k}title">Add ${one[k]}</h3><div class="grid">${f.map(n=>field(cap[n],options(n)?select(k+n,cap[n],options(n)):`<input id="${k+n}">`)).join("")}${pw?field("Password (8+; blank keeps it when editing)",`<input type="password" id="${k}password" autocomplete="new-password">`):""}<input type="hidden" id="${k}id"><button class="go" onclick="save('${k}')">Save</button><button onclick="draw()">Cancel</button></div></div>`
+const body=`<div class="grid">${f.map(n=>field(cap[n],options(n)?select(k+n,cap[n],options(n)):`<input id="${k+n}">`)).join("")}${pw?field("Password (8+; blank keeps it when editing)",`<span class="pw"><input type="password" id="${k}password" autocomplete="new-password">${eyeButton}</span>`):""}<input type="hidden" id="${k}id"></div>`;
+return `<div class="head"><span></span><button class="go" onclick="add('${k}')">Add ${one[k]}</button></div>`+dlg(k+"dlg",`<span id="${k}heading"></span>`,body,`save('${k}')`)
 +table([...f.map(n=>cap[n]),"Actions"],db[k].map(r=>[...f.map(n=>esc(options(n)?options(n).find(o=>o[0]==r[n])?.[1]:r[n])),(k=="students"?`<button onclick="view(${r[key]})">View</button> `:"")+`<button onclick="edit('${k}',${r[key]})">Edit</button>`+(k=="staff"?"":` <button onclick="del(this,'${k}',${r[key]})">Delete</button>`)]))}
-function view(id){const s=db.students.find(x=>x.student_id==id);$("#detail").innerHTML="<h2>Student details</h2>"+table(["Field","Value"],forms.students[1].map(n=>[cap[n],esc(s[n])]))+table(["Term","Office","Requirement","Status","Remarks"],db.items.filter(i=>i.student_id==id).map(i=>[term(i),esc(i.office_name),esc(i.title),tag(i.status),esc(i.remarks)]))}
-function edit(k,id){$("#"+k+"title").textContent="Edit "+one[k];$("#"+k+"title").scrollIntoView();const [key,f]=forms[k],r=db[k].find(x=>x[key]==id);f.forEach(n=>$("#"+k+n).value=r[n]??"");$("#"+k+"id").value=id}
+function add(k){forms[k][1].forEach(n=>{const e=$("#"+k+n);options(n)?e.selectedIndex=0:e.value=""});$("#"+k+"id").value="";const p=$("#"+k+"password");if(p){p.value="";p.type="password";p.nextElementSibling.setAttribute("aria-pressed",false)}$("#"+k+"heading").textContent="Add "+one[k];show(k+"dlg")}
+function view(id){const s=db.students.find(x=>x.student_id==id);$("#detail").innerHTML=table(["Field","Value"],forms.students[1].map(n=>[cap[n],esc(s[n])]))+table(["Term","Office","Requirement","Status","Remarks"],db.items.filter(i=>i.student_id==id).map(i=>[term(i),esc(i.office_name),esc(i.title),tag(i.status),esc(i.remarks)]));show("viewdlg")}
+function edit(k,id){add(k);const [key,f]=forms[k],r=db[k].find(x=>x[key]==id);f.forEach(n=>$("#"+k+n).value=r[n]??"");$("#"+k+"id").value=id;$("#"+k+"heading").textContent="Edit "+one[k]}
 async function api(r,method="GET",body){const url=r.startsWith("students")?"api/"+r.replace("&id=","/"):r.startsWith("clearance")?"api/"+r:"api.php?r="+r;const res=await fetch(url,{method,headers:{"Content-Type":"application/json"},body:body&&JSON.stringify(body)});const d=await res.json();if(!res.ok)throw new Error(d.error);return d}
 async function load(){db=await api("data");draw()}
 async function send(r,method,body){try{await api(r,method,body);await load();toast(method=="DELETE"?"Deleted successfully.":"Saved successfully.")}catch(e){say(e.message)}}
@@ -83,24 +111,26 @@ function save(k){const o={},id=$("#"+k+"id").value;forms[k][1].forEach(n=>o[n]=$
 const p=$("#"+k+"password");if(p)o.password=p.value;
 send(k+(id?"&id="+id:""),id?"PUT":"POST",o)}
 function del(b,k,id){if(b.textContent!="Confirm delete")return b.textContent="Confirm delete",k=="offices"&&toast("This also removes the office's unfinished items and deactivates its staff.",true);send(k+"&id="+id,"DELETE")}
-const review=id=>send("clearance/"+id,"PUT",{status:$("#s"+id).value,remarks:$("#r"+id).value});
+function openReview(id){const i=db.items.find(x=>x.clearance_item_id==id);$("#rid").value=id;$("#rwho").textContent=i.full_name+": "+i.title;$("#rs").value=i.status;$("#rr").value=i.remarks??"";show("reviewdlg")}
+const review=()=>send("clearance/"+$("#rid").value,"PUT",{status:$("#rs").value,remarks:$("#rr").value});
 const issue=()=>send("issue","POST",{student_id:$("#st").value,school_year:$("#sy").value,semester:$("#sem").value});
 async function login(){try{user=await api("login","POST",{username:$("#username").value,password:$("#password").value});tab=menus[user.role][0];await load()}catch(e){user=null;say(e.message)}}
 const logout=()=>api("logout","POST").then(()=>location.reload());
 const clearances=()=>{const g={};db.items.forEach(i=>(g[i.clearance_id]??=[]).push(i));return Object.values(g).map(l=>{const done=l.filter(i=>i.status=="approved").length;return{...l[0],list:l,done,state:l.some(i=>i.status=="rejected")?"Rejected":done==l.length?"Completed":"Pending"}})};
 const term=c=>esc(c.school_year+", "+c.semester);
 const views={
-"My clearance":()=>{const me=db.students[0];return `<h2>${esc(me.full_name)}</h2><p>${esc(me.student_number)}, ${esc(me.course)} ${esc(me.section)}</p>`+counts()+(clearances().map(c=>{const o=c.done==c.list.length?"Completed":"Pending";return `<h2>${term(c)}</h2><p>Overall: ${tag(o)}. ${c.done} of ${c.list.length} approved.</p><progress max="${c.list.length}" value="${c.done}"></progress><p>Still pending: ${esc([...new Set(c.list.filter(i=>i.status=="pending").map(i=>i.office_name))].join(", "))||"none"}.</p>`+table(["Office","Requirement","Status","Remarks"],c.list.map(i=>[esc(i.office_name),esc(i.title),tag(i.status),esc(i.remarks)]))}).join("")||"<p>No clearance has been issued yet.</p>")},
-"Office review":()=>counts()+"<h2>Your office requirements</h2>"+table(["Requirement","Description"],db.requirements.map(r=>[esc(r.title),esc(r.description)]))+"<h2>Clearances for your office</h2>"+table(["Student","Requirement","Current","New status","Remarks",""],db.items.map(i=>[`${esc(i.full_name)}<br><small>${esc(i.student_number)}, ${esc(i.course)} ${esc(i.section)}<br>${term(i)}</small>`,esc(i.title),tag(i.status),select("s"+i.clearance_item_id,"New status",["pending","approved","rejected"].map(x=>[x,x]),i.status),`<input id="r${i.clearance_item_id}" aria-label="Remarks" value="${esc(i.remarks)}">`,`<button class="go" onclick="review(${i.clearance_item_id})">Save</button>`])),
-"Dashboard":()=>{const c=clearances(),y=new Date().getFullYear();
-return "<h2>Clearance dashboard</h2>"+stats([["Students",db.students.length],["Offices",db.offices.length],...["Completed","Pending","Rejected"].map(x=>[x+" clearances",c.filter(i=>i.state==x).length])])
-+`<div class="card"><h3>Issue a clearance</h3><div class="grid">${field("Student",select("st","Student",db.students.map(s=>[s.student_id,s.full_name])))}${field("School year",select("sy","School year",[y-1,y,y+1].map(n=>[n+"-"+(n+1),n+"-"+(n+1)]),y+"-"+(y+1)))}${field("Semester",select("sem","Semester",["1st Semester","2nd Semester","Summer"].map(x=>[x,x])))}<button class="go" onclick="issue()">Issue clearance</button></div></div>`
-+`<div class="card"><h3>Approval progress by office</h3>${db.offices.map(o=>{const l=db.items.filter(i=>i.office_name==o.office_name),d=l.filter(i=>i.status=="approved").length;return `<div>${esc(o.office_name)}: ${d} of ${l.length} approved<progress max="${l.length||1}" value="${d}"></progress></div>`}).join("")}</div>`
+"My clearance":()=>{const me=db.students[0];return `<h2>${esc(me.full_name)}</h2><p>${esc(me.student_number)}, ${esc(me.course)} ${esc(me.section)}</p>`+counts()+`<div class="charts">${donut("My requirements",itemParts(db.items))}</div>`+(clearances().map(c=>{const o=c.done==c.list.length?"Completed":"Pending";return `<h2>${term(c)}</h2><p>Overall: ${tag(o)}. ${c.done} of ${c.list.length} approved.</p><progress max="${c.list.length}" value="${c.done}"></progress><p>Still pending: ${esc([...new Set(c.list.filter(i=>i.status=="pending").map(i=>i.office_name))].join(", "))||"none"}.</p>`+table(["Office","Requirement","Status","Remarks"],c.list.map(i=>[esc(i.office_name),esc(i.title),tag(i.status),esc(i.remarks)]))}).join("")||"<p>No clearance has been issued yet.</p>")},
+"Office review":()=>counts()+`<div class="charts">${donut("Status in your office",itemParts(db.items))}</div>`+"<h2>Your office requirements</h2>"+table(["Requirement","Description"],db.requirements.map(r=>[esc(r.title),esc(r.description)]))+"<h2>Clearances for your office</h2>"+table(["Student","Requirement","Status","Remarks","Action"],db.items.map(i=>[`${esc(i.full_name)}<br><small>${esc(i.student_number)}, ${esc(i.course)} ${esc(i.section)}<br>${term(i)}</small>`,esc(i.title),tag(i.status),esc(i.remarks),`<button onclick="openReview(${i.clearance_item_id})">Update</button>`]))+dlg("reviewdlg","Update clearance status",'<p id="rwho"></p><input type="hidden" id="rid">'+field("Status",select("rs","Status",["pending","approved","rejected"].map(x=>[x,x])))+field("Remarks (required unless approved)",'<input id="rr">'),"review()"),
+"Dashboard":()=>{const c=clearances(),y=new Date().getFullYear(),n=x=>c.filter(i=>i.state==x).length;
+const form=field("Student",select("st","Student",db.students.map(s=>[s.student_id,s.full_name])))+field("School year",select("sy","School year",[y-1,y,y+1].map(n=>[n+"-"+(n+1),n+"-"+(n+1)]),(y-1)+"-"+y))+field("Semester",select("sem","Semester",["1st Semester","2nd Semester","Summer"].map(x=>[x,x])));
+return `<div class="head"><h2>Clearance dashboard</h2><button class="go" onclick="show('issuedlg')">Issue clearance</button></div>`+dlg("issuedlg","Issue a clearance",form,"issue()")
++stats([["Students",db.students.length],["Offices",db.offices.length],...["Completed","Pending","Rejected"].map(x=>[x+" clearances",n(x)])])
++`<div class="charts">${donut("Clearance status",["Completed","Pending","Rejected"].map(x=>[x,n(x)]))}${officeBars()}</div>`
 +"<h3>Recent activity</h3>"+table(["Time","Details"],db.logs.slice(0,5).map(l=>[esc(l.logged_at),esc(l.details)]))},
-"Students":()=>"<h2>Student records</h2>"+manage("students")+'<div id="detail"></div>',
+"Students":()=>"<h2>Student records</h2>"+manage("students")+dlg("viewdlg","Student details",'<div id="detail"></div>'),
 "Offices":()=>"<h2>Offices</h2>"+manage("offices")+"<h2>Requirements</h2>"+manage("requirements"),
 "Staff":()=>"<h2>Staff accounts</h2>"+manage("staff"),
-"Reports":()=>"<h2>Progress summary</h2>"+table(["Student","Term","Approved","Overall"],clearances().map(c=>[esc(c.full_name),term(c),`${c.done} of ${c.list.length}`,tag(c.state=="Completed"?"Completed":"Pending")]))+"<h2>Outstanding requirements</h2>"+table(["Student","Office","Requirement","Status","Remarks"],db.items.filter(i=>i.status!="approved").map(i=>[esc(i.full_name),esc(i.office_name),esc(i.title),tag(i.status),esc(i.remarks)])),
+"Reports":()=>`<div class="charts">${donut("All requirements",itemParts(db.items))}${officeBars()}</div><h2>Progress summary</h2>`+table(["Student","Term","Approved","Overall"],clearances().map(c=>[esc(c.full_name),term(c),`${c.done} of ${c.list.length}`,tag(c.state=="Completed"?"Completed":"Pending")]))+"<h2>Outstanding requirements</h2>"+table(["Student","Office","Requirement","Status","Remarks"],db.items.filter(i=>i.status!="approved").map(i=>[esc(i.full_name),esc(i.office_name),esc(i.title),tag(i.status),esc(i.remarks)])),
 "Activity log":()=>"<h2>Activity log</h2>"+table(["Time","User","Action","Student","Details"],db.logs.map(l=>[l.logged_at,l.full_name,l.action,l.student||"-",l.details].map(esc)))};
 const menus={student:["My clearance"],staff:["Office review"],administrator:["Dashboard","Students","Offices","Staff","Reports","Activity log"]};
 // search, filter and page controls for every table
@@ -117,12 +147,15 @@ heads.forEach((h,i)=>{if(!["Status","Overall","Current","Action","Active","Offic
 f.add(new Option("All: "+h,""));[...new Set(rows.map(r=>r.cells[i].textContent))].forEach(v=>f.add(new Option(v,v)));f.value=m.f[i]||"";f.onchange=()=>{m.f[i]=f.value;m.p=0;show()};tools.append(f)});
 show()})}
 function menu(open=!$("#side").classList.contains("open")){$("#side").classList.toggle("open",open);$(".burger").setAttribute("aria-expanded",open)}
-function peek(b){const i=$("#password"),show=i.type=="password";i.type=show?"text":"password";b.setAttribute("aria-pressed",show);b.setAttribute("aria-label",show?"Hide password":"Show password")}
-function draw(){document.body.className=user?"":"out";menu(false);
-if(!user){$("#view").innerHTML=`<section class="hero"><h1>StudentClear</h1><p>Track your school clearance in one place. See which offices have approved, what is still pending, and what you need to do next.</p></section><section class="side"><div class="card login"><h2>Welcome!</h2><p>Sign in to your StudentClear account.</p>${field("Username",'<input id="username" autocomplete="username" onkeydown="if(event.keyCode==13)login()">')}<label for="password">Password</label><span class="pw"><input id="password" type="password" autocomplete="current-password" onkeydown="if(event.keyCode==13)login()"><button type="button" aria-label="Show password" aria-pressed="false" onclick="peek(this)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4l16 16"/></svg></button></span><button class="go" onclick="login()">Log in</button><p id="msg" role="alert"></p></div></section>`;return}
+const eyeButton='<button type="button" aria-label="Show password" aria-pressed="false" onclick="peek(this)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/><path class="slash" d="M4 4l16 16"/></svg></button>';
+function peek(b){const i=b.previousElementSibling,show=i.type=="password";i.type=show?"text":"password";b.setAttribute("aria-pressed",show);b.setAttribute("aria-label",show?"Hide password":"Show password")}
+function panel(hide=!document.body.classList.contains("hide")){document.body.classList.toggle("hide",hide);const b=$("#toggle");b.setAttribute("aria-expanded",!hide);b.setAttribute("aria-label",hide?"Show side panel":"Hide side panel");try{localStorage.setItem("hidePanel",hide?"1":"")}catch(e){}}
+try{if(localStorage.getItem("hidePanel"))panel(true)}catch(e){}
+function draw(){document.body.classList.toggle("out",!user);menu(false);
+if(!user){$("#view").innerHTML=`<section class="hero"><h1>StudentClear</h1><p>Track your school clearance in one place. See which offices have approved, what is still pending, and what you need to do next.</p></section><section class="side"><div class="card login"><h2>Welcome!</h2><p>Sign in to your StudentClear account.</p>${field("Username",'<input id="username" autocomplete="username" onkeydown="if(event.keyCode==13)login()">')}<label for="password">Password</label><span class="pw"><input id="password" type="password" autocomplete="current-password" onkeydown="if(event.keyCode==13)login()">${eyeButton}</span><button class="go" onclick="login()">Log in</button><p id="msg" role="alert"></p></div></section>`;icons();return}
 $("#who").innerHTML=`${esc(user.full_name||user.username)}<br><button onclick="logout()">Log out</button>`;
 $("#nav").innerHTML=menus[user.role].map(t=>`<button class="${t==tab?"on":""}" onclick="tab='${t}';location.hash=encodeURIComponent(tab);draw()">${t}</button>`).join("");
-$("#view").innerHTML=views[tab]();enhance()}
+$("#view").innerHTML=views[tab]();enhance();icons()}
 // FR-01: stay signed in after a refresh
 (async()=>{try{user=await api("me");const h=decodeURIComponent(location.hash.slice(1));tab=menus[user.role].includes(h)?h:menus[user.role][0];await load()}catch(e){user=null;draw()}})();
 </script>

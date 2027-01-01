@@ -44,3 +44,7 @@ INSERT INTO clearance_items (clearance_id,requirement_id,status,remarks) SELECT 
  IF(c.clearance_id IN (1,4),'approved','pending'), IF(c.clearance_id IN (1,4),'','Not yet submitted') FROM clearances c CROSS JOIN requirements r;
 UPDATE clearance_items SET status='approved', remarks='' WHERE clearance_id=2 AND requirement_id IN (1,2);
 UPDATE clearance_items SET status='rejected', remarks='Unsettled balance' WHERE clearance_id=3 AND requirement_id=3;
+INSERT INTO activity_logs (user_id,student_id,action,details,logged_at) VALUES
+ (1,1,'created','Issued clearance: 2026-2027, 1st Semester','2026-12-01 09:00:00'),
+ (2,1,'updated','Sample Student One (2023-0001), Return borrowed books: pending to approved','2026-12-02 10:15:00'),
+ (4,2,'updated','Sample Student Two (2023-0002), Settle account: pending to rejected','2026-12-03 14:30:00');
